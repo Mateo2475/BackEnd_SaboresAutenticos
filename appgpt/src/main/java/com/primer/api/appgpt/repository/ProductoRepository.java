@@ -32,6 +32,8 @@ public interface ProductoRepository extends JpaRepository<Producto, Integer> {
     
     List<Producto> findByNombreContainingIgnoreCaseAndActivoTrue(String nombre);
 
+    Optional<Producto> findByNombreIgnoreCaseAndCategoria_IdCategoria(String nombre, Integer idCategoria);
+
     boolean existsByCategoria_IdCategoria(Integer idCategoria);
 
     org.springframework.data.domain.Page<Producto> findByActivoTrue(org.springframework.data.domain.Pageable pageable);

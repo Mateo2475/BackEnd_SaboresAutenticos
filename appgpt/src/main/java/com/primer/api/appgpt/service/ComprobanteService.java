@@ -4,6 +4,7 @@ import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.stereotype.Service;
@@ -57,12 +58,9 @@ public class ComprobanteService {
         comprobante.setTotal(venta.getTotal());
         comprobante.setFechaEmision(LocalDateTime.now(java.time.ZoneId.of("America/Lima")));
 
+        comprobante.setEstadoSunat("ACEPTADO");
+        comprobante.setXmlComprobante(generarXmlComprobante(comprobante));
         Comprobante guardado = comprobanteRepository.save(comprobante);
-
-        guardado.setEstadoSunat("ACEPTADO");
-        guardado.setXmlComprobante(generarXmlComprobante(guardado.getIdComprobante()));
-        guardado.setFirmaHash(null);
-        comprobanteRepository.save(guardado);
 
         SunatCdrResponse cdr = sunatSimulatorService.enviarComprobante(
                 tipo, serie, guardado.getNumero(), guardado.getTotal());
@@ -106,6 +104,11 @@ public class ComprobanteService {
     @Transactional(readOnly = true)
     public List<Comprobante> listarPorVenta(Integer idVenta) {
         return comprobanteRepository.findByVentaIdVenta(idVenta);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Comprobante> listarPorVenta(Collection<Integer> idsVenta) {
+        return comprobanteRepository.findByVentaIdVentaIn(idsVenta);
     }
 
     @Transactional(readOnly = true)
@@ -153,7 +156,10 @@ public class ComprobanteService {
     }
 
     public String generarXmlComprobante(Integer idComprobante) {
-        Comprobante c = obtenerPorId(idComprobante);
+        return generarXmlComprobante(obtenerPorId(idComprobante));
+    }
+
+    private String generarXmlComprobante(Comprobante c) {
         StringBuilder xml = new StringBuilder();
         xml.append("<?xml version=\"1.0\" encoding=\"UTF-8\"?>");
         xml.append("<Invoice xmlns=\"urn:oasis:names:specification:ubl:schema:xsd:Invoice-2\">");

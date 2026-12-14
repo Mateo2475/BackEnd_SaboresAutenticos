@@ -123,4 +123,10 @@ public class CuentaCreditoService {
     public List<Object[]> listarTopDeudoresAgrupado() {
         return cuentaCreditoRepository.listarTopDeudoresAgrupado();
     }
+
+    @Transactional(readOnly = true)
+    public List<Object[]> listarTopDeudores(int limite) {
+        return cuentaCreditoRepository.listarTopDeudores(
+                org.springframework.data.domain.PageRequest.of(0, Math.max(1, limite)));
+    }
 }

@@ -1,10 +1,15 @@
 package com.primer.api.appgpt.controller;
 
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.NoSuchElementException;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,19 +42,25 @@ public class EmpleadoController {
     }
 
     @GetMapping
-    public ResponseEntity<?> listar(
+    public ResponseEntity<Page<EmpleadoResponse>> listar(
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        if (page != null || size != null) {
-            int p = page == null ? 0 : page;
-            int s = size == null ? 20 : size;
-            Pageable pageable = PageRequest.of(p, s);
-            Page<Empleado> empleados = empleadoRepository.findAll(pageable);
-            return ResponseEntity.ok(empleados.map(EntityMapper::toEmpleadoResponse));
+        int p = page == null ? 0 : Math.max(page, 0);
+        int s = size == null ? 20 : Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(p, s, Sort.by("idEmpleado"));
+        Page<Empleado> empleados = empleadoRepository.findAll(pageable);
+        return ResponseEntity.ok(empleados.map(EntityMapper::toEmpleadoResponse));
+    }
+
+    @GetMapping("/cajeros")
+    public ResponseEntity<List<Map<String, Object>>> listarCajeros() {
+        List<Map<String, Object>> respuesta = new ArrayList<>();
+        for (Object[] fila : empleadoRepository.listarCajeros()) {
+            Map<String, Object> item = new LinkedHashMap<>();
+            item.put("idEmpleado", fila[0]);
+            item.put("nombre", fila[1]);
+            respuesta.add(item);
         }
-        List<EmpleadoResponse> respuesta = empleadoService.listarTodos().stream()
-                .map(EntityMapper::toEmpleadoResponse)
-                .toList();
         return ResponseEntity.ok(respuesta);
     }
 
@@ -88,6 +99,8 @@ public class EmpleadoController {
         try {
             empleadoService.eliminar(id);
             return ResponseEntity.ok(java.util.Map.of("mensaje", "Empleado eliminado."));
+        } catch (NoSuchElementException ex) {
+            return ResponseEntity.notFound().build();
         } catch (RuntimeException ex) {
             return ResponseEntity.badRequest().body(java.util.Map.of("error", ex.getMessage()));
         }

@@ -50,13 +50,15 @@ class AuthServiceTest {
     @Mock private AuthenticationManager authenticationManager;
     @Mock private PasswordEncoder passwordEncoder;
     @Mock private JwtService jwtService;
+    @Mock private RegistroUsuarioService registroUsuarioService;
 
     private AuthService authService;
 
     @BeforeEach
     void configurar() {
         authService = new AuthService(usuarioRepository, authorityRepository,
-                empleadoRepository, authenticationManager, passwordEncoder, jwtService);
+                empleadoRepository, authenticationManager, passwordEncoder, jwtService,
+                registroUsuarioService);
         ReflectionTestUtils.setField(authService, "intentosMaximos", 5);
         ReflectionTestUtils.setField(authService, "bloqueoMinutos", 15);
     }

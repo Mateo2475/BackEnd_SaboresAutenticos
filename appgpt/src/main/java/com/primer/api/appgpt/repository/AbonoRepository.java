@@ -18,9 +18,11 @@ public interface AbonoRepository extends JpaRepository<Abono, Integer> {
     @Query(value = "SELECT * FROM V_HistorialCobrosCajero WHERE IdEmpleado = :idEmpleado "
             + "AND (:desde IS NULL OR FechaOperacion >= :desde) "
             + "AND (:hasta IS NULL OR FechaOperacion <= :hasta) "
+            + "AND (:tipo IS NULL OR TipoOperacion = :tipo) "
             + "ORDER BY FechaOperacion DESC", nativeQuery = true)
     List<Object[]> obtenerHistorialCobrosPorCajeroYFechas(@Param("idEmpleado") Integer idEmpleado,
-                                                          @Param("desde") java.time.LocalDateTime desde,
-                                                          @Param("hasta") java.time.LocalDateTime hasta);
+                                                           @Param("desde") java.time.LocalDateTime desde,
+                                                           @Param("hasta") java.time.LocalDateTime hasta,
+                                                           @Param("tipo") String tipo);
 
 }

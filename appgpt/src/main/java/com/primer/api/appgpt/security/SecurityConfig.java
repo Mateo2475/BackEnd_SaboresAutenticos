@@ -38,6 +38,9 @@ public class SecurityConfig {
     @Value("${app.cors.allowed-origins:http://localhost:4200}")
     private String allowedOrigins;
 
+    @Value("${app.seguridad.bcrypt-strength:10}")
+    private int bcryptStrength;
+
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
@@ -55,11 +58,13 @@ public class SecurityConfig {
                 .requestMatchers("/api/auth/register").hasRole("ADMIN")
                 .requestMatchers("/api/auth/**").permitAll()
                 .requestMatchers("/ws/**").permitAll()
-                .requestMatchers(HttpMethod.GET, "/saludo").permitAll()
+                .requestMatchers(HttpMethod.GET, "/saludo", "/api/saludo").permitAll()
                 .requestMatchers("/actuator/health").permitAll()
 
                 // ---- USUARIOS Y EMPLEADOS: solo administrador ----
                 .requestMatchers("/api/usuarios/**").hasRole("ADMIN")
+                .requestMatchers(HttpMethod.GET, "/api/empleados/cajeros")
+                .hasAnyRole("ADMIN", "CONTADOR", "CAJERO")
                 .requestMatchers(HttpMethod.GET, "/api/empleados/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.POST, "/api/empleados/**").hasRole("ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/api/empleados/**").hasRole("ADMIN")
@@ -134,7 +139,7 @@ public class SecurityConfig {
 
     @Bean
     public PasswordEncoder passwordEncoder() {
-        return new BCryptPasswordEncoder();
+        return new BCryptPasswordEncoder(bcryptStrength);
     }
 
     @Bean

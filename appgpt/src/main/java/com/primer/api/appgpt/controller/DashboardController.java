@@ -1,6 +1,5 @@
 package com.primer.api.appgpt.controller;
 
-import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
@@ -51,16 +50,23 @@ public class DashboardController {
         respuesta.put("totalPorCobrarFormateado", "S/ " + cuentaCreditoService.totalDeudaGlobal());
 
         List<Map<String, Object>> topDeudores = new ArrayList<>();
-        List<Object[]> filas = cuentaCreditoService.listarTopDeudoresAgrupado();
-        int limite = Math.min(10, filas.size());
-        for (int i = 0; i < limite; i++) {
-            Object[] f = filas.get(i);
+        List<Object[]> filas = cuentaCreditoService.listarTopDeudores(10);
+        for (Object[] f : filas) {
             Map<String, Object> item = new LinkedHashMap<>();
+            int year = ((Number) f[4]).intValue();
+            int month = ((Number) f[5]).intValue();
             item.put("idCliente", f[0]);
             item.put("nombres", f[1]);
             item.put("apellidos", f[2]);
             item.put("dni", f[3]);
-            item.put("deudaPendiente", f[4]);
+            item.put("year", year);
+            item.put("month", month);
+            item.put("periodo", year + "-" + String.format("%02d", month));
+            item.put("limiteCredito", f[6]);
+            item.put("montoConsumido", f[7]);
+            item.put("montoAbonado", f[8]);
+            item.put("deudaPendiente", f[9]);
+            item.put("estadoDeuda", "CON DEUDA");
             topDeudores.add(item);
         }
         respuesta.put("topDeudores", topDeudores);

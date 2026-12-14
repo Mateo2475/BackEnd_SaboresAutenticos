@@ -1,6 +1,7 @@
 package com.primer.api.appgpt.service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,7 +26,7 @@ public class EmpleadoService {
     @Transactional(readOnly = true)
     public Empleado obtenerPorId(Integer id) {
         return empleadoRepository.findById(id)
-                .orElseThrow(() -> new RuntimeException("Empleado no encontrado con ID: " + id));
+                .orElseThrow(() -> new NoSuchElementException("Empleado no encontrado con ID: " + id));
     }
 
     @Transactional(readOnly = true)

@@ -68,11 +68,16 @@ public class AbonoController {
     public ResponseEntity<List<Map<String, Object>>> obtenerHistorialPorCajero(
             @PathVariable Integer idEmpleado,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(required = false) String tipo) {
+        if (desde != null && hasta != null && desde.isAfter(hasta)) {
+            throw new IllegalArgumentException("La fecha 'desde' no puede ser posterior a la fecha 'hasta'.");
+        }
         LocalDateTime ini = desde != null ? desde.atStartOfDay() : null;
         LocalDateTime fin = hasta != null ? hasta.atTime(23, 59, 59) : null;
+        String tipoFiltro = tipoFiltro(tipo);
 
-        List<Object[]> filas = abonoRepository.obtenerHistorialCobrosPorCajeroYFechas(idEmpleado, ini, fin);
+        List<Object[]> filas = abonoRepository.obtenerHistorialCobrosPorCajeroYFechas(idEmpleado, ini, fin, tipoFiltro);
         List<Map<String, Object>> resultado = new ArrayList<>();
 
         for (Object[] f : filas) {
@@ -92,8 +97,9 @@ public class AbonoController {
     public ResponseEntity<byte[]> historialCajeroPdf(
             @PathVariable Integer idEmpleado,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
-            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta) {
-        List<Map<String, Object>> datos = obtenerHistorialPorCajero(idEmpleado, desde, hasta).getBody();
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(required = false) String tipo) {
+        List<Map<String, Object>> datos = obtenerHistorialPorCajero(idEmpleado, desde, hasta, tipo).getBody();
         List<String> lineas = new ArrayList<>();
         for (Map<String, Object> d : datos) {
             lineas.add(d.get("fechaOperacion") + "  " + d.get("tipoOperacion") + "  "
@@ -104,6 +110,20 @@ public class AbonoController {
                 .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"historial_cajero.pdf\"")
                 .contentType(MediaType.APPLICATION_PDF)
                 .body(pdf);
+    }
+
+    private String tipoFiltro(String tipo) {
+        if (tipo == null || tipo.isBlank()) {
+            return null;
+        }
+        String valor = tipo.trim().toUpperCase(java.util.Locale.ROOT);
+        if ("ABONO".equals(valor)) {
+            return "ABONO DEUDA";
+        }
+        if ("VENTA".equals(valor)) {
+            return "VENTA DIRECTA";
+        }
+        return valor;
     }
 
     @PostMapping

@@ -71,13 +71,16 @@ public class JwtService {
 
     public boolean esTokenValido(String token, String username) {
         try {
-            Claims claims = extraerClaims(token);
-            return username.equals(claims.getSubject())
-                    && "access".equals(claims.get("tipo"))
-                    && claims.getExpiration().after(new Date());
+            return esTokenValido(extraerClaims(token), username);
         } catch (JwtException | IllegalArgumentException e) {
             return false;
         }
+    }
+
+    public boolean esTokenValido(Claims claims, String username) {
+        return username.equals(claims.getSubject())
+                && "access".equals(claims.get("tipo"))
+                && claims.getExpiration().after(new Date());
     }
 
     public long getExpiracionSegundos() {

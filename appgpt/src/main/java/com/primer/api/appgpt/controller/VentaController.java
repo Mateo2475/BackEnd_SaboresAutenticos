@@ -1,11 +1,17 @@
 package com.primer.api.appgpt.controller;
 
+import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.stream.Collectors;
 
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
@@ -24,6 +30,7 @@ import com.primer.api.appgpt.dto.request.AnulacionRequest;
 import com.primer.api.appgpt.dto.request.VentaCrearRequest;
 import com.primer.api.appgpt.dto.response.VentaResponse;
 import com.primer.api.appgpt.entity.Cliente;
+import com.primer.api.appgpt.entity.Comprobante;
 import com.primer.api.appgpt.entity.Empleado;
 import com.primer.api.appgpt.entity.Producto;
 import com.primer.api.appgpt.entity.Venta;
@@ -64,24 +71,31 @@ public class VentaController {
     }
 
     @GetMapping
-    public ResponseEntity<?> listarVentas(
+    public ResponseEntity<Page<VentaResponse>> listarVentas(
             @RequestParam(required = false) Integer clienteId,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
+            @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
+            @RequestParam(required = false) String estado,
+            @RequestParam(required = false) Integer cajeroId,
+            @RequestParam(required = false) String tipoPago,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
-        if (page != null || size != null || clienteId != null) {
-            int p = page == null ? 0 : page;
-            int s = size == null ? 20 : size;
-            Pageable pageable = PageRequest.of(p, s, Sort.by("fechaHora").descending());
-            Page<Venta> ventas = clienteId != null
-                    ? ventaRepository.findByCliente_IdCliente(clienteId, pageable)
-                    : ventaRepository.findAll(pageable);
-            return ResponseEntity.ok(ventas.map(this::construirRespuesta));
+        int p = page == null ? 0 : Math.max(page, 0);
+        int s = size == null ? 20 : Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(p, s, Sort.by("fechaHora").descending());
+
+        if (desde != null && hasta != null && desde.isAfter(hasta)) {
+            throw new IllegalArgumentException("La fecha 'desde' no puede ser posterior a la fecha 'hasta'.");
         }
-        List<VentaResponse> respuesta = new ArrayList<>();
-        for (Venta v : ventaRepository.findAll()) {
-            respuesta.add(construirRespuesta(v));
-        }
-        return ResponseEntity.ok(respuesta);
+
+        LocalDateTime inicio = desde != null ? desde.atStartOfDay() : null;
+        LocalDateTime fin = hasta != null ? hasta.atTime(23, 59, 59) : null;
+        String estadoFiltro = textoFiltro(estado);
+        String tipoPagoFiltro = textoFiltro(tipoPago);
+
+        Page<Venta> ventas = ventaRepository.buscarConFiltros(
+                inicio, fin, estadoFiltro, clienteId, cajeroId, tipoPagoFiltro, pageable);
+        return ResponseEntity.ok(paginaComoRespuestas(ventas, pageable));
     }
 
     @GetMapping("/cliente/{idCliente}")
@@ -89,9 +103,10 @@ public class VentaController {
             @PathVariable Integer idCliente,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size) {
-        Pageable pageable = PageRequest.of(page, size, Sort.by("fechaHora").descending());
+        Pageable pageable = PageRequest.of(Math.max(page, 0), Math.min(Math.max(size, 1), 100),
+                Sort.by("fechaHora").descending());
         Page<Venta> ventas = ventaRepository.findByCliente_IdCliente(idCliente, pageable);
-        return ResponseEntity.ok(ventas.map(this::construirRespuesta));
+        return ResponseEntity.ok(paginaComoRespuestas(ventas, pageable));
     }
 
     @GetMapping("/{id}")
@@ -203,15 +218,35 @@ public class VentaController {
         }
     }
 
+    private String textoFiltro(String valor) {
+        if (valor == null || valor.isBlank()) {
+            return null;
+        }
+        return valor.trim().toUpperCase(Locale.ROOT);
+    }
+
+    private Page<VentaResponse> paginaComoRespuestas(Page<Venta> ventas, Pageable pageable) {
+        return new PageImpl<>(construirRespuestas(ventas.getContent()), pageable, ventas.getTotalElements());
+    }
+
     private VentaResponse construirRespuesta(Venta v) {
-        var comprobante = comprobanteService.listarPorVenta(v.getIdVenta()).stream()
+        return construirRespuestas(List.of(v)).get(0);
+    }
+
+    private List<VentaResponse> construirRespuestas(List<Venta> ventas) {
+        List<Integer> ids = ventas.stream().map(Venta::getIdVenta).toList();
+        Map<Integer, List<VentaDetalle>> detallesPorVenta = ventaService.obtenerDetalles(ids).stream()
+                .collect(Collectors.groupingBy(d -> d.getVenta().getIdVenta()));
+        Map<Integer, List<VentaPago>> pagosPorVenta = ventaService.obtenerPagos(ids).stream()
+                .collect(Collectors.groupingBy(p -> p.getVenta().getIdVenta()));
+        Map<Integer, Comprobante> comprobantePorVenta = comprobanteService.listarPorVenta(ids).stream()
                 .filter(c -> !"NOTA_CREDITO".equals(c.getTipo()))
-                .findFirst()
-                .orElse(null);
-        return EntityMapper.toVentaResponse(
-                v,
-                ventaService.obtenerDetalles(v.getIdVenta()),
-                ventaService.obtenerPagos(v.getIdVenta()),
-                comprobante);
+                .collect(Collectors.toMap(c -> c.getVenta().getIdVenta(), c -> c, (a, b) -> a));
+        return ventas.stream()
+                .map(v -> EntityMapper.toVentaResponse(v,
+                        detallesPorVenta.getOrDefault(v.getIdVenta(), List.of()),
+                        pagosPorVenta.getOrDefault(v.getIdVenta(), List.of()),
+                        comprobantePorVenta.get(v.getIdVenta())))
+                .toList();
     }
 }

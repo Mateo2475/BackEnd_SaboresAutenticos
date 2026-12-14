@@ -63,4 +63,13 @@ public interface CuentaCreditoRepository extends JpaRepository<CuentaCredito, In
             + "GROUP BY c.IdCliente, c.Nombres, c.Apellidos, c.DNI "
             + "ORDER BY DeudaTotal DESC, c.Apellidos ASC, c.Nombres ASC", nativeQuery = true)
     List<Object[]> listarTopDeudoresAgrupado();
+
+    @Query("SELECT c.cliente.idCliente, c.cliente.nombres, c.cliente.apellidos, c.cliente.dni, "
+            + "c.year, c.month, c.limiteCredito, c.montoConsumido, c.montoAbonado, "
+            + "(c.montoConsumido - c.montoAbonado) "
+            + "FROM CuentaCredito c "
+            + "WHERE (c.montoConsumido - c.montoAbonado) > 0 "
+            + "ORDER BY (c.montoConsumido - c.montoAbonado) DESC, "
+            + "c.cliente.apellidos ASC, c.cliente.nombres ASC")
+    List<Object[]> listarTopDeudores(org.springframework.data.domain.Pageable pageable);
 }

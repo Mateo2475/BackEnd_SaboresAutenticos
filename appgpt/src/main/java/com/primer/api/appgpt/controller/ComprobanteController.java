@@ -2,6 +2,7 @@ package com.primer.api.appgpt.controller;
 
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -38,41 +39,22 @@ public class ComprobanteController {
     }
 
     /**
-     * Historial de comprobantes con filtro de 30 días por defecto (RF22).
-     * Ejemplo: /api/comprobantes?desde=2026-01-01&hasta=2026-01-31
+     * Historial paginado de comprobantes, con filtro opcional por rango de fechas.
+     * Ejemplo: /api/comprobantes?desde=2026-01-01&hasta=2026-01-31&page=0&size=20
      */
     @GetMapping
-    public ResponseEntity<?> listar(
+    public ResponseEntity<Page<ComprobanteResponse>> listar(
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate desde,
             @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate hasta,
             @RequestParam(required = false) Integer page,
             @RequestParam(required = false) Integer size) {
 
+        int p = page == null ? 0 : Math.max(page, 0);
+        int s = size == null ? 20 : Math.min(Math.max(size, 1), 100);
+        Pageable pageable = PageRequest.of(p, s);
         LocalDateTime inicio = desde != null ? desde.atStartOfDay() : null;
-        LocalDateTime fin = hasta != null ? hasta.atTime(23, 59, 59) : null;
-
-        if (page != null || size != null) {
-            int p = page == null ? 0 : page;
-            int s = size == null ? 20 : size;
-            Pageable pageable = PageRequest.of(p, s);
-            Page<Comprobante> comprobantes;
-            if (inicio != null && fin != null) {
-                comprobantes = comprobanteRepository.findByFechaEmisionBetweenOrderByFechaEmisionDesc(inicio, fin, pageable);
-            } else if (inicio != null) {
-                comprobantes = comprobanteRepository.findByFechaEmisionAfterOrderByFechaEmisionDesc(inicio, pageable);
-            } else if (fin != null) {
-                comprobantes = comprobanteRepository.findByFechaEmisionBetweenOrderByFechaEmisionDesc(
-                        LocalDateTime.of(2000, 1, 1, 0, 0), fin, pageable);
-            } else {
-                comprobantes = comprobanteRepository.findAll(pageable);
-            }
-            return ResponseEntity.ok(comprobantes.map(EntityMapper::toComprobanteResponse));
-        }
-
-        List<ComprobanteResponse> respuesta = comprobanteService.listarPorRango(inicio, fin).stream()
-                .map(EntityMapper::toComprobanteResponse)
-                .toList();
-        return ResponseEntity.ok(respuesta);
+        LocalDateTime fin = hasta != null ? hasta.atTime(LocalTime.MAX) : null;
+        return ResponseEntity.ok(comprobanteRepository.listarConFiltros(inicio, fin, pageable));
     }
 
     @GetMapping("/{id}")

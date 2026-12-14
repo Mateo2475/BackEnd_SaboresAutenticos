@@ -3,6 +3,7 @@ package com.primer.api.appgpt.service;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import java.util.Collection;
 import java.util.List;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -263,5 +264,15 @@ public class VentaService {
     @Transactional(readOnly = true)
     public List<VentaPago> obtenerPagos(Integer idVenta) {
         return ventaPagoRepository.findByVentaIdVenta(idVenta);
+    }
+
+    @Transactional(readOnly = true)
+    public List<VentaDetalle> obtenerDetalles(Collection<Integer> idsVenta) {
+        return ventaDetalleRepository.findByVentaIdVentaIn(idsVenta);
+    }
+
+    @Transactional(readOnly = true)
+    public List<VentaPago> obtenerPagos(Collection<Integer> idsVenta) {
+        return ventaPagoRepository.findByVentaIdVentaIn(idsVenta);
     }
 }

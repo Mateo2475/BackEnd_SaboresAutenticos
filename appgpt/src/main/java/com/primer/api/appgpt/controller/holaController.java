@@ -5,7 +5,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 public class holaController {
 
-    @GetMapping("/saludo")
+    @GetMapping({"/saludo", "/api/saludo"})
     public String decirHola() {
         return "¡Hola Mundo desde Spring Boot con Java 21!";
     }

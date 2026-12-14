@@ -16,6 +16,17 @@ public class ComprobanteResponse {
     public ComprobanteResponse() {
     }
 
+    public ComprobanteResponse(Integer idComprobante, Integer idVenta, String tipo, String serie,
+                               Integer numero, BigDecimal total, LocalDateTime fechaEmision) {
+        this.idComprobante = idComprobante;
+        this.idVenta = idVenta;
+        this.tipo = tipo;
+        this.serie = serie;
+        this.numero = numero;
+        this.total = total;
+        this.fechaEmision = fechaEmision;
+    }
+
     public Integer getIdComprobante() {
         return idComprobante;
     }

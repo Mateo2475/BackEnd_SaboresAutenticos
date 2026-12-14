@@ -25,6 +25,21 @@ public interface VentaRepository extends JpaRepository<Venta, Integer> {
 
     Page<Venta> findByCliente_IdCliente(Integer idCliente, Pageable pageable);
 
+    @Query("SELECT v FROM Venta v "
+            + "WHERE (:desde IS NULL OR v.fechaHora >= :desde) "
+            + "AND (:hasta IS NULL OR v.fechaHora <= :hasta) "
+            + "AND (:estado IS NULL OR v.estado = :estado) "
+            + "AND (:clienteId IS NULL OR v.cliente.idCliente = :clienteId) "
+            + "AND (:cajeroId IS NULL OR v.empleado.idEmpleado = :cajeroId) "
+            + "AND (:tipoPago IS NULL OR v.tipoPago = :tipoPago)")
+    Page<Venta> buscarConFiltros(@Param("desde") LocalDateTime desde,
+                                @Param("hasta") LocalDateTime hasta,
+                                @Param("estado") String estado,
+                                @Param("clienteId") Integer clienteId,
+                                @Param("cajeroId") Integer cajeroId,
+                                @Param("tipoPago") String tipoPago,
+                                Pageable pageable);
+
     List<Venta> findByFechaHoraBetweenAndEstadoOrderByFechaHoraDesc(LocalDateTime desde,
                                                                    LocalDateTime hasta,
                                                                    String estado);

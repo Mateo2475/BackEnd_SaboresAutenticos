@@ -7,6 +7,7 @@ import java.util.Map;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.scheduling.annotation.Async;
 import org.springframework.stereotype.Service;
 
 import com.primer.api.appgpt.entity.Venta;
@@ -26,6 +27,7 @@ public class NotificacionService {
         this.messagingTemplate = messagingTemplate;
     }
 
+    @Async
     public void notificarNuevaVenta(Venta venta) {
         Map<String, Object> evento = new HashMap<>();
         evento.put("tipo", "VENTA_REGISTRADA");
@@ -38,6 +40,7 @@ public class NotificacionService {
         log.info("WebSocket: venta #{} notificada", venta.getIdVenta());
     }
 
+    @Async
     public void notificarVentaAnulada(Venta venta) {
         Map<String, Object> evento = new HashMap<>();
         evento.put("tipo", "VENTA_ANULADA");

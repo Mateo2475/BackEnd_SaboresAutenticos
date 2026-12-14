@@ -46,6 +46,7 @@ public class AuthService {
     private final AuthenticationManager authenticationManager;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
+    private final RegistroUsuarioService registroUsuarioService;
 
     @Value("${app.seguridad.intentos-maximos:5}")
     private int intentosMaximos;
@@ -56,15 +57,17 @@ public class AuthService {
     public AuthService(UsuarioRepository usuarioRepository,
                        AuthorityRepository authorityRepository,
                        EmpleadoRepository empleadoRepository,
-                       AuthenticationManager authenticationManager,
-                       PasswordEncoder passwordEncoder,
-                       JwtService jwtService) {
+                               AuthenticationManager authenticationManager,
+                               PasswordEncoder passwordEncoder,
+                               JwtService jwtService,
+                               RegistroUsuarioService registroUsuarioService) {
         this.usuarioRepository = usuarioRepository;
         this.authorityRepository = authorityRepository;
         this.empleadoRepository = empleadoRepository;
         this.authenticationManager = authenticationManager;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+        this.registroUsuarioService = registroUsuarioService;
     }
 
     // noRollbackFor: si la autenticación falla se lanza una excepción, pero el contador
@@ -108,7 +111,6 @@ public class AuthService {
         usuarioRepository.save(usuario);
     }
 
-    @Transactional
     public void register(RegisterRequest request) {
         if (usuarioRepository.existsByUsername(request.getUsername())) {
             throw new RuntimeException("El usuario ya existe: " + request.getUsername());
@@ -120,30 +122,8 @@ public class AuthService {
             throw new RuntimeException("Rol no válido. Use ADMIN, CAJERO, ALMACENERO o CONTADOR.");
         }
 
-        Usuario usuario = new Usuario();
-        usuario.setUsername(request.getUsername());
-        usuario.setPassword(passwordEncoder.encode(request.getPassword()));
-        usuario.setEnabled(true);
-        usuario.setIntentosFallidos(0);
-        usuario.setBloqueadoHasta(null);
-        usuarioRepository.save(usuario);
-
-        Authority authority = new Authority();
-        authority.setUsername(usuario.getUsername());
-        authority.setAuthority(PREFIJO_ROL + rol);
-        authorityRepository.save(authority);
-
-        // Si se enviaron datos personales, se crea el empleado vinculado
-        if (request.getNombres() != null && request.getDni() != null) {
-            Empleado empleado = new Empleado();
-            empleado.setUsuario(usuario);
-            empleado.setNombres(request.getNombres());
-            empleado.setApellidos(request.getApellidos());
-            empleado.setDni(request.getDni());
-            empleado.setCorreo(request.getCorreo());
-            empleado.setTelefono(request.getTelefono());
-            empleadoRepository.save(empleado);
-        }
+        String passwordHash = passwordEncoder.encode(request.getPassword());
+        registroUsuarioService.guardar(request, passwordHash, rol);
     }
 
     @Transactional(readOnly = true)
